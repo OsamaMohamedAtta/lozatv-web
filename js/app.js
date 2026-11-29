@@ -208,3 +208,20 @@ function toast(message, error = false) {
 }
 function formatDate(v) { if (!v) return "—"; const d = new Date(v); return isNaN(d) ? v : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
 function escapeHtml(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c])); }
+
+
+async function copyDownloaderCode(button) {
+  try {
+    await navigator.clipboard.writeText('6102530');
+
+    const originalText = button.textContent;
+    button.textContent = 'Copied Successfully ✓';
+
+    setTimeout(() => {
+      button.textContent = originalText;
+    }, 2000);
+
+  } catch (error) {
+    alert('Your Downloader Code is: 6102530');
+  }
+}
