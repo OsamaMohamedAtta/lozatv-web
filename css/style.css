@@ -1971,3 +1971,46 @@ textarea:focus {
     padding: 0 10px;
   }
 }
+/* Pay page */
+.pay-card {
+  width: min(560px, 100%)
+}
+
+.pay-card .payment-notice {
+  margin: 8px 0 18px
+}
+
+.pay-total strong {
+  font-size: 20px;
+  color: var(--blue)
+}
+
+.pay-card #payNow,
+.pay-card #retryLink {
+  margin-top: 6px
+}
+
+.pay-frame-wrap {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff
+}
+
+.pay-frame-wrap iframe {
+  display: block;
+  width: 100%;
+  height: 640px;
+  border: 0
+}
+
+@media (max-width: 600px) {
+  .pay-card {
+    padding: 24px 18px
+  }
+
+  .pay-frame-wrap iframe {
+    height: 720px
+  }
+}

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>LozaTV — Secure Payment</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <script>
+    // PayTabs sends the whole window back here; if this page ever loads inside the payment iframe, break out
+    if (window.top !== window.self) { try { window.top.location.replace(window.location.href); } catch (_) {} }
+  </script>
+</head>
+
+<body class="dashboard-body">
+  <header class="site-header">
+    <a class="brand" href="index.html"><img src="./assets/logo.png" alt="logo"></a>
+    <nav class="desktop-nav"><a href="index.html">Home</a><a href="contact.html">Contact</a></nav>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="auth-card pay-card">
+      <span class="eyebrow">SECURE PAYMENT</span>
+      <h1 id="payHeading">Complete your <em>payment</em></h1>
+
+      <div id="payStatus" class="payment-notice hidden" role="status" aria-live="polite"></div>
+
+      <div id="quoteView" class="hidden">
+        <div class="pay-summary">
+          <div><small>AMOUNT</small><strong id="originalAmount">—</strong></div>
+          <div><small>EXCHANGE RATE</small><strong id="rateText">—</strong></div>
+          <div class="pay-total"><small>TOTAL TO PAY</small><strong id="totalAmount">—</strong></div>
+          <div id="referenceRow" class="hidden"><small>REFERENCE</small><strong id="referenceText"></strong></div>
+        </div>
+        <p class="pay-note">You pay in Egyptian Pounds (EGP). Card details are entered on the secure PayTabs form
+          below and never reach LozaTV.</p>
+        <div id="payMessage" class="form-message"></div>
+        <button class="btn btn-primary full" type="button" id="payNow">Pay now</button>
+      </div>
+
+      <div id="frameView" class="pay-frame-wrap hidden">
+        <iframe id="payFrame" title="PayTabs secure payment form" allow="payment"
+          referrerpolicy="no-referrer"></iframe>
+      </div>
+
+      <div id="resultView" class="hidden">
+        <div class="pay-summary">
+          <div><small>AMOUNT</small><strong id="resultOriginal">—</strong></div>
+          <div class="pay-total"><small>TOTAL</small><strong id="resultTotal">—</strong></div>
+          <div id="resultReferenceRow" class="hidden"><small>REFERENCE</small><strong id="resultReference"></strong></div>
+        </div>
+        <a id="retryLink" class="btn btn-ghost full hidden" href="#">Try again</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-main"><a class="brand" href="index.html"><img src="./assets/logo.png" alt="logo"></a>
+      <p>Stream. Relax. Enjoy.</p>
+      <div class="footer-links"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms & Conditions</a><a
+          href="contact.html">Contact Us</a></div>
+    </div>
+  </footer>
+
+  <script src="js/api.js"></script>
+  <script src="js/pay.js"></script>
+</body>
+
+</html>
