@@ -57,6 +57,10 @@ button {
   z-index: 20
 }
 
+.d-none {
+  display: none !important;
+}
+
 .brand {
   display: flex;
   align-items: center;
