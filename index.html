@@ -3,6 +3,10 @@
 
 <head>
   <meta charset="UTF-8">
+  <script>
+    // lozatv.com/?amount=100&currency=aed opens the payment page
+    (function () { var q = new URLSearchParams(location.search); if (q.get("amount") && q.get("currency")) location.replace("pay.html" + location.search); })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description"
     content="LozaTV - Modern media player for your entertainment. Manage your playlists and enjoy your content anywhere.">

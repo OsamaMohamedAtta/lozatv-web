@@ -8,7 +8,9 @@ const port = Number(process.argv[2] || 4173);
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml" };
 
 http.createServer((req, res) => {
-  const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  let pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (pathname.endsWith("/")) pathname += "index.html"; // like GitHub Pages
+  const file = path.join(root, pathname);
   if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
