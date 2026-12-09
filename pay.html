@@ -8,6 +8,10 @@
   <title>LozaTV — Secure Payment</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" type="image/png" href="./assets/logo.png">
+  <script>
+    // PayTabs sends the whole window back here; if this page ever loads inside the payment iframe, break out
+    if (window.top !== window.self) { try { window.top.location.replace(window.location.href); } catch (_) {} }
+  </script>
 </head>
 
 <body class="dashboard-body">
@@ -26,48 +30,22 @@
       <div id="quoteView" class="hidden">
         <div class="pay-summary">
           <div class="pay-total"><small>YOU PAY</small><strong id="originalAmount">—</strong></div>
-          <div class="d-none" id="chargedRow"><small>CHARGED AS</small><strong id="chargedText">—</strong></div>
           <div id="referenceRow" class="hidden"><small>REFERENCE</small><strong id="referenceText"></strong></div>
         </div>
-        <p id="bankNote" class="pay-note">Your bank converts it automatically and may add its own conversion fee.</p>
+        <div class="pay-egp-note" id="egpNote">
+          <strong>Why does the payment form show EGP?</strong>
+          <span>Our payments are processed in Egyptian Pounds, so the secure form shows
+            <b id="totalAmount">—</b><span id="rateText"></span>. This is normal: your bank converts it
+            automatically and may add its own conversion fee.</span>
+        </div>
+        <p class="pay-note">Card details are entered on the secure PayTabs form and never reach LozaTV.</p>
+        <div id="payMessage" class="form-message"></div>
+        <button class="btn btn-primary full" type="button" id="payNow">Pay now</button>
+      </div>
 
-        <form id="payform" class="pay-form" method="post" novalidate>
-          <input type="hidden" name="amount" id="fAmount">
-          <input type="hidden" name="currency" id="fCurrency">
-          <input type="hidden" name="ref" id="fRef">
-
-          <fieldset>
-            <legend>Your details</legend>
-            <label>Full name<input name="name" required minlength="2" maxlength="100" autocomplete="name"></label>
-            <div class="pay-row">
-              <label>Email<input name="email" type="email" required maxlength="100" autocomplete="email"></label>
-              <label>Phone<input name="phone" type="tel" required pattern="\+?[0-9 ()\-]{6,20}" maxlength="20" autocomplete="tel" placeholder="+971 50 123 4567"></label>
-            </div>
-            <label>Address<input name="street1" required minlength="2" maxlength="100" autocomplete="address-line1"></label>
-            <div class="pay-row">
-              <label>City<input name="city" required minlength="2" maxlength="50" autocomplete="address-level2"></label>
-              <label>State / Region<input name="state" required minlength="2" maxlength="50" autocomplete="address-level1"></label>
-            </div>
-            <div class="pay-row">
-              <label>Country<select name="country" id="country" required autocomplete="country"></select></label>
-              <label>Postal code <span class="optional">Optional</span><input name="zip" maxlength="12" autocomplete="postal-code"></label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Card</legend>
-            <label>Card number<input data-paylib="number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="23"></label>
-            <div class="pay-row pay-row-3">
-              <label>Month<input data-paylib="expmonth" inputmode="numeric" autocomplete="cc-exp-month" placeholder="MM" maxlength="2"></label>
-              <label>Year<input data-paylib="expyear" inputmode="numeric" autocomplete="cc-exp-year" placeholder="YYYY" maxlength="4"></label>
-              <label>CVV<input data-paylib="cvv" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></label>
-            </div>
-          </fieldset>
-
-          <div id="paymentErrors" class="form-message error" role="alert"></div>
-          <button class="btn btn-primary full" type="submit" id="payNow">Pay now</button>
-          <p class="pay-note">Card details go directly to our payment provider, PayTabs, and never reach LozaTV.</p>
-        </form>
+      <div id="frameView" class="pay-frame-wrap hidden">
+        <iframe id="payFrame" title="PayTabs secure payment form" allow="payment"
+          referrerpolicy="no-referrer"></iframe>
       </div>
 
       <div id="resultView" class="hidden">
@@ -90,8 +68,6 @@
   </footer>
 
   <script src="js/api.js"></script>
-  <!-- PayTabs Managed Form library (Egypt region) -->
-  <script src="https://secure-egypt.paytabs.com/payment/js/paylib.js"></script>
   <script src="js/pay.js"></script>
 </body>
 
