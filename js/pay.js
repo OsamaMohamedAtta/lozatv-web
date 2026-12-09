@@ -55,8 +55,8 @@
     const rate = RATES[link.currency];
     const total = Math.round(Number(link.amount) * 100 * rate) / 100;
     $("#originalAmount").textContent = money(link.amount, link.currency);
-    // $("#rateText").textContent = link.currency === "EGP" ? "—" : `1 ${link.currency} = ${rate} EGP`;
-    // $("#totalAmount").textContent = money(total, "EGP");
+    $("#rateText").textContent = link.currency === "EGP" ? "—" : `1 ${link.currency} = ${rate} EGP`;
+    $("#totalAmount").textContent = money(total, "EGP");
     if (link.reference) { $("#referenceText").textContent = link.reference; show($("#referenceRow")); }
     show($("#quoteView"));
 
