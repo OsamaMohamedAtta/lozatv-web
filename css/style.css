@@ -2018,3 +2018,20 @@ textarea:focus {
     height: 720px
   }
 }
+
+.pay-egp-note {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #eef4ff;
+  border: 1px solid #cfe0ff;
+  color: #1d3a75;
+  font-size: 13px;
+  line-height: 1.55;
+  display: grid;
+  gap: 4px
+}
+
+.pay-egp-note strong {
+  font-size: 14px
+}

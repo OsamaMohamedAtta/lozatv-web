@@ -45,7 +45,9 @@ for (const [amount, currency, total] of [["100", "aed", "1,600.00 EGP"], ["100",
   test(`shows the EGP total for ${amount} ${currency}`, async ({ page }) => {
     await mockApi(page);
     await page.goto(`/pay.html?amount=${amount}&currency=${currency}`);
+    await expect(page.locator("#originalAmount")).toHaveText(`${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2 })} ${currency.toUpperCase()}`);
     await expect(page.locator("#totalAmount")).toHaveText(total);
+    await expect(page.locator("#egpNote")).toBeVisible({ visible: currency !== "egp" });
     await expect(page.locator("#payNow")).toBeEnabled();
   });
 }
