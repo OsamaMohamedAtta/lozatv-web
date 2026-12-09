@@ -1994,44 +1994,72 @@ textarea:focus {
   margin-top: 6px
 }
 
-.pay-frame-wrap {
-  margin-top: 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #fff
-}
-
-.pay-frame-wrap iframe {
-  display: block;
-  width: 100%;
-  height: 640px;
-  border: 0
-}
-
 @media (max-width: 600px) {
   .pay-card {
     padding: 24px 18px
   }
-
-  .pay-frame-wrap iframe {
-    height: 720px
-  }
 }
 
-.pay-egp-note {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: #eef4ff;
-  border: 1px solid #cfe0ff;
-  color: #1d3a75;
-  font-size: 13px;
-  line-height: 1.55;
+.pay-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 22px 0 0
+}
+
+.pay-form legend {
+  font-size: 11px;
+  letter-spacing: 1.3px;
+  font-weight: 800;
+  color: #98a2b3;
+  text-transform: uppercase;
+  margin-bottom: 12px
+}
+
+.pay-form label {
+  display: block;
+  font-size: 12px;
+  font-weight: 750;
+  margin-bottom: 14px
+}
+
+.pay-form input,
+.pay-form select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 13px 14px;
+  border: 1px solid #dfe5ed;
+  border-radius: 11px;
+  outline: 0;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500
+}
+
+.pay-form select:focus {
+  border-color: #8eb2ff;
+  box-shadow: 0 0 0 4px rgba(23, 105, 255, .08)
+}
+
+.pay-row {
   display: grid;
-  gap: 4px
+  grid-template-columns: 1fr 1fr;
+  gap: 12px
 }
 
-.pay-egp-note strong {
-  font-size: 14px
+.pay-row-3 {
+  grid-template-columns: 1fr 1fr 1fr
+}
+
+@media (max-width: 600px) {
+  .pay-row {
+    grid-template-columns: 1fr;
+    gap: 0
+  }
+
+  .pay-row-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px
+  }
 }

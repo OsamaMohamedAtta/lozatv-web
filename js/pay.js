@@ -1,13 +1,29 @@
 // Public pay page: pay.html?amount=100&currency=aed[&ref=Order-55]
-// The rates below are only for the preview. The server calculates the amount that is charged.
+// Card payments use the PayTabs Managed Form: paylib.js sends the card details straight to
+// PayTabs and puts a one-time token in the form, which is then posted to our backend.
+// The rates below are only for display. The server calculates the amount that is charged.
 (function () {
+  const PAYTABS_CLIENT_KEY = "CGK2GH-2HQM6P-72QPDV-R9Q7TV"; // public client key (not the server key)
   const RATES = { EGP: 1, AED: 16, SAR: 16, USD: 55 };
+  const COUNTRIES = [["AE", "United Arab Emirates"], ["SA", "Saudi Arabia"], ["EG", "Egypt"], ["KW", "Kuwait"], ["QA", "Qatar"],
+    ["BH", "Bahrain"], ["OM", "Oman"], ["JO", "Jordan"], ["LB", "Lebanon"], ["IQ", "Iraq"], ["MA", "Morocco"], ["DZ", "Algeria"],
+    ["TN", "Tunisia"], ["LY", "Libya"], ["SD", "Sudan"], ["YE", "Yemen"], ["PS", "Palestine"], ["SY", "Syria"], ["TR", "Turkey"],
+    ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"], ["DE", "Germany"], ["FR", "France"], ["NL", "Netherlands"],
+    ["IT", "Italy"], ["ES", "Spain"], ["SE", "Sweden"], ["AU", "Australia"], ["IN", "India"], ["PK", "Pakistan"]];
+  const ERRORS = {
+    invalid_details: "Please check your details and try again.",
+    card_error: "Your card details could not be read. Please enter them again.",
+    card_failed: "The card payment could not be processed. Please check your card details or try another card.",
+    unavailable: "Online payment is not available right now. Please try again later.",
+    too_many: "Too many payment attempts. Please wait a few minutes and try again."
+  };
   const POLL_MS = 3000;
   const MAX_POLLS = 60;
   const $ = (s) => document.querySelector(s);
   const params = new URLSearchParams(window.location.search);
 
   const money = (value, currency) => `${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  const pounds = (value) => `${Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 })} Egyptian Pounds`;
   const show = (el, visible = true) => el.classList.toggle("hidden", !visible);
 
   function setStatus(kind, title, text) {
@@ -31,8 +47,8 @@
     return { amount: rawAmount, currency, reference };
   }
 
-  async function call(path, options = {}) {
-    const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers: { "Content-Type": "application/json" } });
+  async function call(path) {
+    const response = await fetch(`${API_BASE_URL}${path}`);
     let data = {};
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) {
@@ -43,59 +59,65 @@
     return data;
   }
 
-  // Only ever load a real PayTabs page in the iframe
-  function isPaytabsUrl(value) {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && /(^|\.)paytabs\.(com|sa)$/i.test(url.hostname);
-    } catch (_) { return false; }
-  }
-
   function showQuote(link) {
-    const rate = RATES[link.currency];
-    const total = Math.round(Number(link.amount) * 100 * rate) / 100;
+    const total = Math.round(Number(link.amount) * 100 * RATES[link.currency]) / 100;
     $("#originalAmount").textContent = money(link.amount, link.currency);
-    $("#rateText").textContent = link.currency === "EGP" ? "" : ` (1 ${link.currency} = ${rate} EGP)`;
-    show($("#egpNote"), link.currency !== "EGP");
-    $("#totalAmount").textContent = money(total, "EGP");
+    $("#chargedText").textContent = `${pounds(total)}, and no more`;
+    show($("#bankNote"), link.currency !== "EGP");
     if (link.reference) { $("#referenceText").textContent = link.reference; show($("#referenceRow")); }
     show($("#quoteView"));
+    setupForm(link);
+  }
 
+  function setupForm(link) {
+    const form = $("#payform");
+    const select = $("#country");
+    select.append(new Option("Select country", ""));
+    COUNTRIES.forEach(([code, name]) => select.append(new Option(name, code)));
+    const guess = { AED: "AE", SAR: "SA", EGP: "EG" }[link.currency];
+    if (guess) select.value = guess;
+
+    form.action = `${API_BASE_URL}/payment/link/pay`;
+    $("#fAmount").value = link.amount;
+    $("#fCurrency").value = link.currency.toLowerCase();
+    $("#fRef").value = link.reference || "";
+
+    const errors = $("#paymentErrors");
     const button = $("#payNow");
-    button.addEventListener("click", async () => {
-      if (button.disabled) return;
+    if (!window.paylib) {
+      errors.textContent = "The secure card form could not be loaded. Please refresh the page or try again later.";
       button.disabled = true;
-      button.textContent = "Starting secure payment…";
-      $("#payMessage").textContent = "";
-      $("#payMessage").classList.remove("error");
-      try {
-        const data = await call("/payment/link", {
-          method: "POST",
-          body: JSON.stringify({ amount: link.amount, currency: link.currency, reference: link.reference || undefined })
-        });
-        if (!isPaytabsUrl(data.redirectUrl)) throw new Error("Could not start the payment. Please try again.");
-        // The server's amounts are the ones charged
-        $("#originalAmount").textContent = money(data.payment.originalAmount, data.payment.originalCurrency);
-        $("#totalAmount").textContent = money(data.payment.amount, data.payment.currency);
-        show(button, false);
-        $(".pay-note").textContent = "Enter your card details below. Do not close this page until the payment is finished.";
-        $("#payFrame").src = data.redirectUrl;
-        show($("#frameView"));
-        $("#frameView").scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (error) {
-        $("#payMessage").textContent = error.status === 429
-          ? "Too many payment attempts. Please wait a few minutes and try again."
-          : error.message || "Could not start the payment. Please try again.";
-        $("#payMessage").classList.add("error");
-        button.disabled = false;
+      return;
+    }
+
+    // Our own fields are checked before paylib sends the card to PayTabs
+    form.addEventListener("submit", (event) => {
+      errors.textContent = "";
+      if (!form.checkValidity()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        form.reportValidity();
+        errors.textContent = "Please complete your details above.";
+        return;
+      }
+      button.textContent = "Processing…";
+    }, true);
+
+    window.paylib.inlineForm({
+      key: PAYTABS_CLIENT_KEY,
+      form,
+      autoSubmit: true,
+      callback: (response) => {
+        errors.textContent = "";
         button.textContent = "Pay now";
+        if (response.error) window.paylib.handleError(errors, response);
       }
     });
   }
 
   function showResult(payment) {
     $("#resultOriginal").textContent = money(payment.originalAmount, payment.originalCurrency);
-    $("#resultTotal").textContent = money(payment.amount, payment.currency);
+    $("#resultTotal").textContent = pounds(payment.amount);
     if (payment.reference) { $("#resultReference").textContent = payment.reference; show($("#resultReferenceRow")); }
     show($("#resultView"));
   }
@@ -141,6 +163,8 @@
     if (!link) {
       return setStatus("error", "Invalid payment link", "The link is missing a valid amount or currency (EGP, AED, SAR or USD). Please contact the person who sent it.");
     }
+    const error = params.get("error");
+    if (error) setStatus("error", "Payment not completed", ERRORS[error] || ERRORS.card_failed);
     showQuote(link);
   });
 })();
