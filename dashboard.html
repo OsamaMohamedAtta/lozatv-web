@@ -143,6 +143,21 @@
     </div>
   </div>
 
+  <div id="unlockModal" class="modal hidden">
+    <div class="modal-backdrop" data-close="unlock"></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close="unlock" aria-label="Close">×</button>
+      <span class="eyebrow">PROTECTED PLAYLIST</span>
+      <h2>Enter password</h2>
+      <p class="unlock-note">“<strong id="unlockName"></strong>” is password protected. Enter its password to continue.</p>
+      <form id="unlockForm">
+        <label>Playlist password<input id="unlockPassword" type="password" autocomplete="off" placeholder="Playlist password"></label>
+        <div id="unlockMessage" class="form-message"></div>
+        <button class="btn btn-primary full" type="submit" id="unlockSubmit">Unlock</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Native Banner -->
   <!-- <script async="async" data-cfasync="false"
     src="https://bancadeltempoidea.org/21/504ebcadd1a267a9b2a0920a0878b443"></script>

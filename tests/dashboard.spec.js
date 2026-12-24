@@ -236,3 +236,115 @@ test("expired users (blocked by isUser) can still sign in, see their status and 
   await page.waitForURL("https://secure-egypt.paytabs.com/**");
   expect(state.requests.filter((r) => r.path === "/payment/checkout")).toHaveLength(1);
 });
+
+// ---------- Password-protected playlists ----------
+async function mockProtected(page) {
+  const state = await mockApi(page, { user: { macAddress: "aa:bb", isSubscribed: true, endDate: inYears(1) } });
+  state.lists = [
+    { _id: "p1", name: "Open List", url: "https://example.com/open.m3u", isProtected: false, isActive: true },
+    { _id: "p2", name: "Locked List", url: "https://example.com/locked.m3u", isProtected: true, isActive: false }
+  ];
+  state.checks = [];
+  await page.route(`${API}/playList/**`, async (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (p === "/playList/get") return json(200, { allPlaylists: state.lists });
+    if (p.startsWith("/playList/checkPassword/")) {
+      const body = JSON.parse(req.postData());
+      state.checks.push({ id: p.split("/").pop(), body, auth: req.headers()["authorization"] });
+      return body.password === "1234" ? json(200, { message: "Password is correct" }) : json(400, { message: "Incorrect password" });
+    }
+    if (p.startsWith("/playList/update/")) {
+      state.update = { id: p.split("/").pop(), body: JSON.parse(req.postData()) };
+      return json(200, { allPlaylists: state.lists });
+    }
+    if (p.startsWith("/playList/delete/")) {
+      state.deleted = p.split("/").pop();
+      state.lists = state.lists.filter((l) => l._id !== state.deleted);
+      return json(200, { allPlaylists: state.lists });
+    }
+    return json(404, { message: "Not found" });
+  });
+  await loggedIn(page);
+  await page.goto("/dashboard.html");
+  return state;
+}
+
+test("protected playlist hides its URL and asks for the password before editing", async ({ page }) => {
+  const state = await mockProtected(page);
+  const locked = page.locator(".playlist-card", { hasText: "Locked List" });
+  const open = page.locator(".playlist-card", { hasText: "Open List" });
+  await expect(open.locator(".playlist-url")).toHaveText("https://example.com/open.m3u");
+  await expect(locked).not.toContainText("locked.m3u");
+  await expect(locked).toContainText("URL hidden");
+
+  // Unprotected playlist opens straight away.
+  await open.locator("[data-edit]").click();
+  await expect(page.locator("#modal")).toBeVisible();
+  await expect(page.locator("#unlockModal")).toBeHidden();
+  await page.locator("#modal .modal-close").click();
+
+  // Protected: wrong password first, then the right one.
+  await locked.locator("[data-edit]").click();
+  await expect(page.locator("#unlockModal")).toBeVisible();
+  await expect(page.locator("#modal")).toBeHidden();
+  await expect(page.locator("#unlockName")).toHaveText("Locked List");
+  await page.fill("#unlockPassword", "wrong");
+  await page.click("#unlockSubmit");
+  await expect(page.locator("#unlockMessage")).toHaveText("Incorrect password. Please try again.");
+  await expect(page.locator("#modal")).toBeHidden();
+  await page.fill("#unlockPassword", "1234");
+  await page.click("#unlockSubmit");
+  await expect(page.locator("#unlockModal")).toBeHidden();
+  await expect(page.locator("#modal")).toBeVisible();
+  await expect(page.locator("#playlistUrl")).toHaveValue("https://example.com/locked.m3u");
+  await expect(page.locator("#playlistPassword")).toHaveValue("1234");
+  expect(state.checks).toEqual([
+    { id: "p2", body: { password: "wrong" }, auth: "Bearer token-123" },
+    { id: "p2", body: { password: "1234" }, auth: "Bearer token-123" }
+  ]);
+
+  // Saving keeps the protection, and the card now shows the URL.
+  await page.click("#savePlaylist");
+  await expect(page.locator("#modal")).toBeHidden();
+  expect(state.update).toEqual({ id: "p2", body: { name: "Locked List", url: "https://example.com/locked.m3u", password: "1234" } });
+  await expect(locked.locator(".playlist-url")).toHaveText("https://example.com/locked.m3u");
+
+  // Already unlocked: no second password prompt.
+  await locked.locator("[data-edit]").click();
+  await expect(page.locator("#modal")).toBeVisible();
+  expect(state.checks).toHaveLength(2);
+});
+
+test("protected playlist needs its password before it can be deleted", async ({ page }) => {
+  const state = await mockProtected(page);
+  const locked = page.locator(".playlist-card", { hasText: "Locked List" });
+  let confirms = 0;
+  page.on("dialog", (d) => { confirms++; d.accept(); });
+
+  await locked.locator("[data-delete]").click();
+  await expect(page.locator("#unlockModal")).toBeVisible();
+  // Closing the prompt cancels the delete.
+  await page.locator("#unlockModal .modal-close").click();
+  await expect(page.locator("#unlockModal")).toBeHidden();
+  expect(confirms).toBe(0);
+  expect(state.deleted).toBeUndefined();
+
+  await locked.locator("[data-delete]").click();
+  await page.fill("#unlockPassword", "1234");
+  await page.click("#unlockSubmit");
+  await expect(page.locator(".playlist-card")).toHaveCount(1);
+  expect(confirms).toBe(1);
+  expect(state.deleted).toBe("p2");
+});
+
+test("clicking a hidden URL reveals it after the password is checked", async ({ page }) => {
+  await mockProtected(page);
+  const locked = page.locator(".playlist-card", { hasText: "Locked List" });
+  await locked.locator("[data-reveal]").click();
+  await page.fill("#unlockPassword", "1234");
+  await page.press("#unlockPassword", "Enter");
+  await expect(locked.locator(".playlist-url")).toHaveText("https://example.com/locked.m3u");
+  await expect(page.locator("#modal")).toBeHidden();
+});
