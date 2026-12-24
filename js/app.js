@@ -4,6 +4,10 @@ const $$ = (s) => document.querySelectorAll(s);
 let playlists = [];
 let editingId = null;
 let playlistsLocked = false;
+// Passwords of protected playlists unlocked in this visit (kept in memory
+// only, never stored), keyed by playlist id.
+const unlocked = new Map();
+let pendingUnlock = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (!$("#loginView")) return;
@@ -14,16 +18,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("#loginForm")?.addEventListener("submit", login);
   $("#playlistForm")?.addEventListener("submit", savePlaylist);
+  $("#unlockForm")?.addEventListener("submit", submitUnlock);
   $("#openAdd")?.addEventListener("click", () => openModal());
   $("#emptyAdd")?.addEventListener("click", () => openModal());
   $("#logoutBtn")?.addEventListener("click", () => logout(true));
   document.addEventListener("click", e => {
     const close = e.target.closest("[data-close='modal']");
     if (close) closeModal();
+    if (e.target.closest("[data-close='unlock']")) closeUnlock();
     const edit = e.target.closest("[data-edit]");
-    if (edit) editPlaylist(edit.dataset.edit);
+    if (edit) withUnlock(edit.dataset.edit, editPlaylist);
     const del = e.target.closest("[data-delete]");
-    if (del) deletePlaylist(del.dataset.delete);
+    if (del) withUnlock(del.dataset.delete, deletePlaylist);
+    const reveal = e.target.closest("[data-reveal]");
+    if (reveal) withUnlock(reveal.dataset.reveal, renderPlaylists);
   });
 });
 
@@ -133,16 +141,22 @@ function renderPlaylists() {
   $("#openAdd").classList.toggle("hidden", playlistsLocked);
   $("#emptyState").classList.toggle("hidden", playlists.length !== 0 || playlistsLocked);
   grid.classList.toggle("hidden", playlists.length === 0);
-  grid.innerHTML = playlists.map((p, i) => `
+  grid.innerHTML = playlists.map((p, i) => {
+    const hidden = p.isProtected && !unlocked.has(p._id);
+    const url = hidden
+      ? `<button type="button" class="playlist-url playlist-url-hidden" data-reveal="${escapeHtml(p._id)}">🔒 URL hidden — enter password to view</button>`
+      : `<div class="playlist-url">${escapeHtml(p.url || "")}</div>`;
+    return `
     <article class="playlist-card">
       <div class="playlist-head"><div class="playlist-number">${String(i + 1).padStart(2, "0")}</div><div class="playlist-actions">
         <button title="Edit" data-edit="${p._id}">✎</button><button title="Delete" data-delete="${p._id}">⌫</button>
       </div></div>
       <h3>${escapeHtml(p.name || "Untitled playlist")}</h3>
-      <div class="playlist-url">${escapeHtml(p.url || "")}</div>
+      ${url}
       <div class="playlist-meta"><span>${p.isProtected ? "🔒 Password protected" : "🔓 No password"}</span><span class="${p.isActive ? "active-text" : ""}">${p.isActive ? "● Active" : "○ Inactive"}</span></div>
     </article>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function openModal(p = null) {
@@ -152,7 +166,9 @@ function openModal(p = null) {
   $("#playlistId").value = p?._id || "";
   $("#playlistName").value = p?.name || "";
   $("#playlistUrl").value = p?.url || "";
-  $("#playlistPassword").value = "";
+  // Keep the password of an unlocked protected playlist, so saving does not
+  // remove its protection; the user can still change or clear it.
+  $("#playlistPassword").value = (p && unlocked.get(p._id)) || "";
   $("#playlistMessage").textContent = "";
   $("#modal").classList.remove("hidden");
   setTimeout(() => $("#playlistName").focus(), 50);
@@ -179,6 +195,10 @@ async function savePlaylist(e) {
       method: editingId ? "PUT" : "POST",
       body: JSON.stringify(payload)
     });
+    if (editingId) {
+      if (payload.password) unlocked.set(editingId, payload.password);
+      else unlocked.delete(editingId);
+    }
     playlists = data.allPlaylists || [];
     renderPlaylists(); closeModal(); toast(editingId ? "Playlist updated." : "Playlist added.");
   } catch (err) {
@@ -191,14 +211,63 @@ async function deletePlaylist(id) {
   if (!p || !confirm(`Delete "${p.name}"?`)) return;
   try {
     const data = await apiRequest(`/playList/delete/${id}`, { method: "DELETE" });
+    unlocked.delete(id);
     playlists = data.allPlaylists || [];
     renderPlaylists(); toast("Playlist deleted.");
   } catch (err) { toast(err.message, true); }
 }
 
+// ---------- Password-protected playlists ----------
+// A protected playlist must be unlocked with its password (checked by
+// POST /playList/checkPassword/:id) before it can be edited or deleted,
+// or its URL shown.
+function withUnlock(id, action) {
+  const p = playlists.find(x => x._id === id);
+  if (!p) return;
+  if (!p.isProtected || unlocked.has(id)) { action(id); return; }
+  pendingUnlock = { id, action };
+  $("#unlockName").textContent = p.name || "Untitled playlist";
+  $("#unlockPassword").value = "";
+  $("#unlockMessage").textContent = "";
+  $("#unlockMessage").className = "form-message";
+  $("#unlockModal").classList.remove("hidden");
+  setTimeout(() => $("#unlockPassword").focus(), 50);
+}
+
+function closeUnlock() {
+  pendingUnlock = null;
+  $("#unlockPassword").value = "";
+  $("#unlockModal").classList.add("hidden");
+}
+
+async function submitUnlock(e) {
+  e.preventDefault();
+  if (!pendingUnlock) return;
+  const { id, action } = pendingUnlock;
+  const password = $("#unlockPassword").value;
+  const btn = $("#unlockSubmit"), msg = $("#unlockMessage");
+  if (!password) { msg.textContent = "Enter the playlist password."; msg.className = "form-message error"; return; }
+  btn.disabled = true; btn.textContent = "Checking…"; msg.textContent = "";
+  try {
+    await apiRequest(`/playList/checkPassword/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify({ password })
+    });
+    unlocked.set(id, password);
+    closeUnlock();
+    renderPlaylists();
+    action(id);
+  } catch (err) {
+    msg.textContent = err.message === "Incorrect password" ? "Incorrect password. Please try again." : err.message;
+    msg.className = "form-message error";
+    $("#unlockPassword").select();
+  } finally { btn.disabled = false; btn.textContent = "Unlock"; }
+}
+
 function logout(show = true) {
   localStorage.removeItem("lozatv_token");
   playlists = [];
+  unlocked.clear();
   if (show) { showLogin(); toast("Logged out."); }
 }
 
